@@ -1,0 +1,13 @@
+# Ignore env files
+.env
+
+# Ignore IDE / OS files
+*.iml
+.idea/
+.vscode/
+.DS_Store
+
+# Ignore build outputs
+**/target/
+**/build/
+**/out/

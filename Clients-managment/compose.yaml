@@ -1,0 +1,173 @@
+version: '3.9'
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: customer-postgres-db
+    environment:
+      POSTGRES_DB: ${POSTGRES_CUSTOMER_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - internal-network
+
+  auth-postgres:
+    image: postgres:16
+    container_name: auth-postgres-db
+    environment:
+      POSTGRES_DB: ${POSTGRES_AUTH_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "5001:5432"
+    volumes:
+      - auth_postgres_data:/var/lib/postgresql/data
+    networks:
+      - internal-network
+
+  analytics-postgres:
+    image: postgres:16
+    container_name: analytics-postgres-db
+    environment:
+      POSTGRES_DB: ${POSTGRES_ANALYTICS_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "5002:5432"
+    volumes:
+      - analytics_postgres_data:/var/lib/postgresql/data
+    networks:
+      - internal-network
+
+  auth-service:
+    build:
+      context: ./auth-service
+      dockerfile: dockerfile
+    container_name: auth-service
+    depends_on:
+      - auth-postgres
+    ports:
+      - "4005:4005"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://auth-postgres:5432/${POSTGRES_AUTH_DB}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      JWT_SECRET: ${JWT_SECRET}
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:4005/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - internal-network
+
+  customer-service:
+    build:
+      context: ./Clients-Service
+      dockerfile: Dockerfile
+    container_name: customer-service
+    depends_on:
+      - postgres
+      - billing-service
+    ports:
+      - "4000:4000"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_CUSTOMER_DB}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      BILLING_SERVICE_GRPC_ADDRESS: billing-service
+      BILLING_SERVICE_GRPC_PORT: 4001
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BROKER}
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:4000/customers"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - internal-network
+
+  billing-service:
+    build:
+      context: ./Billing-Service
+      dockerfile: Dockerfile
+    container_name: billing-service
+    ports:
+      - "9090:9090"
+    depends_on:
+      - postgres
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_CUSTOMER_DB}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+    networks:
+      - internal-network
+
+  analytics-service:
+    build:
+      context: ./Analytics-Service
+      dockerfile: Dockerfile
+    container_name: analytics-service
+    depends_on:
+      - kafka
+      - analytics-postgres
+    ports:
+      - "4002:4002"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://analytics-postgres:5432/${POSTGRES_ANALYTICS_DB}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BROKER}
+    networks:
+      - internal-network
+
+  kafka:
+    image: apache/kafka:4.1.0-rc0
+    container_name: kafka
+    ports:
+      - "9092:9092"
+      - "9094:9094"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://${KAFKA_BROKER}
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_NUM_PARTITIONS: 3
+    networks:
+      - internal-network
+
+  api-gateway:
+    image: api-gateway:latest
+    container_name: api-gateway
+    build:
+      context: ./api-gateway
+      dockerfile: Dockerfile
+    environment:
+      AUTH_SERVICE_URL: http://auth-service:4005
+      CUSTOMER_SERVICE_URL: http://customer-service:4000
+    ports:
+      - "4004:4004"
+    networks:
+      - internal-network
+
+volumes:
+  postgres_data:
+  auth_postgres_data:
+  analytics_postgres_data:
+
+networks:
+  internal-network:
+    driver: bridge

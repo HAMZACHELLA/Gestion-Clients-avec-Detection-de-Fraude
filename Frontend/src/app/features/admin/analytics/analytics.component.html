@@ -1,0 +1,112 @@
+<div class="space-y-6">
+  <div>
+    <h1 class="text-3xl font-bold text-gray-900">Analytics</h1>
+    <p class="text-gray-600 mt-2">Fraud screening results from Analytics Service</p>
+  </div>
+
+  <div *ngIf="error" class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
+    {{ error }}
+  </div>
+
+  <div class="bg-white rounded-lg shadow p-4">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <input
+        type="text"
+        [formControl]="searchControl"
+        placeholder="Search by customer ID or reason..."
+        class="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+      />
+
+      <select
+        [formControl]="statusControl"
+        class="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+      >
+        <option value="all">All Results</option>
+        <option value="fraud">Fraud</option>
+        <option value="passed">Passed</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+    <div class="bg-white rounded-lg shadow p-6">
+      <p class="text-gray-600 text-sm font-medium">Total Checked</p>
+      <p class="text-3xl font-bold text-gray-900 mt-2">{{ summary.totalChecked | number }}</p>
+    </div>
+
+    <div class="bg-white rounded-lg shadow p-6">
+      <p class="text-gray-600 text-sm font-medium">Fraud Accounts</p>
+      <p class="text-3xl font-bold text-red-600 mt-2">{{ summary.fraudCount | number }}</p>
+    </div>
+
+    <div class="bg-white rounded-lg shadow p-6">
+      <p class="text-gray-600 text-sm font-medium">Passed Accounts</p>
+      <p class="text-3xl font-bold text-green-600 mt-2">{{ summary.passedCount | number }}</p>
+    </div>
+
+    <div class="bg-white rounded-lg shadow p-6">
+      <p class="text-gray-600 text-sm font-medium">Fraud Rate</p>
+      <p class="text-3xl font-bold text-purple-600 mt-2">{{ summary.fraudRate }}%</p>
+    </div>
+  </div>
+
+  <div class="bg-white rounded-lg shadow overflow-hidden">
+    <div *ngIf="loading && filteredAnalytics.length === 0" class="p-6 text-center text-gray-600">
+      Loading analytics data...
+    </div>
+
+    <div *ngIf="!loading && filteredAnalytics.length === 0" class="p-6 text-center text-gray-600">
+      No analytics records found
+    </div>
+
+    <table *ngIf="filteredAnalytics.length > 0" class="w-full">
+      <thead class="bg-gray-50 border-b border-gray-200">
+        <tr>
+          <th class="px-6 py-3 text-left text-xs font-medium text-gray-700 uppercase">Customer ID</th>
+          <th class="px-6 py-3 text-left text-xs font-medium text-gray-700 uppercase">Status</th>
+          <th class="px-6 py-3 text-left text-xs font-medium text-gray-700 uppercase">Reasons</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-gray-200">
+        <tr *ngFor="let data of visibleAnalytics; trackBy: trackByCustomerId" class="hover:bg-gray-50">
+          <td class="px-6 py-4 text-sm font-medium text-gray-900">{{ data.customerId }}</td>
+          <td class="px-6 py-4 text-sm">
+            <span
+              [class]="data.status === 'fraud'
+                ? 'px-3 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-800'
+                : 'px-3 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800'"
+            >
+              {{ data.status | titlecase }}
+            </span>
+          </td>
+          <td class="px-6 py-4 text-sm text-gray-600">
+            <span *ngIf="data.reasons.length > 0">{{ data.reasons.join(', ') }}</span>
+            <span *ngIf="data.reasons.length === 0">-</span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div *ngIf="filteredAnalytics.length > pageSize" class="px-6 py-4 border-t border-gray-200 flex items-center justify-between">
+      <p class="text-sm text-gray-600">Page {{ currentPage }} of {{ totalPages }}</p>
+      <div class="flex gap-2">
+        <button
+          type="button"
+          (click)="prevPage()"
+          [disabled]="currentPage === 1"
+          class="px-3 py-1 rounded border border-gray-300 text-sm text-gray-700 disabled:text-gray-400 disabled:border-gray-200 disabled:cursor-not-allowed"
+        >
+          Previous
+        </button>
+        <button
+          type="button"
+          (click)="nextPage()"
+          [disabled]="currentPage === totalPages"
+          class="px-3 py-1 rounded border border-gray-300 text-sm text-gray-700 disabled:text-gray-400 disabled:border-gray-200 disabled:cursor-not-allowed"
+        >
+          Next
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

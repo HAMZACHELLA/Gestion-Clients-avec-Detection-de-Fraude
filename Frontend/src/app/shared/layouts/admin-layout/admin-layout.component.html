@@ -1,0 +1,13 @@
+<div class="flex h-screen bg-gray-50">
+  <app-sidebar [isOpen]="sidebarOpen" (closeSidebar)="closeSidebar()"></app-sidebar>
+
+  <div class="flex-1 min-w-0 flex flex-col overflow-hidden">
+    <app-navbar (onToggleSidebar)="toggleSidebar()"></app-navbar>
+
+    <main class="flex-1 overflow-y-auto">
+      <div class="p-6 md:p-8">
+        <router-outlet></router-outlet>
+      </div>
+    </main>
+  </div>
+</div>
